@@ -302,6 +302,14 @@ tr:hover{
         id="searchEmployee"
         placeholder="Search employee...">
 
+    <button
+        class="btn search-btn"
+        id="searchButton"
+        type="button"
+        onclick="applyFilters()">
+        🔍 Search
+    </button>
+
     <select id="statusFilter">
 
         <option value="ALL">All HR Status</option>
@@ -340,6 +348,16 @@ tr:hover{
 <!-- TABLE -->
 
 <div class="card">
+
+<div class="table-actions">
+    <button
+        class="approve-all-btn"
+        id="approveAllButton"
+        type="button"
+        onclick="approveAllOT()">
+        ✓ Approve All Waiting Requests
+    </button>
+</div>
 
 <table>
 
@@ -876,6 +894,61 @@ async function approveOT(id){
 
 
 /******************************************
+HR APPROVE ALL WAITING REQUESTS
+******************************************/
+
+async function approveAllOT(){
+
+    const waitingRequests = (window.overtimeData || []).filter(row =>
+        !row.hr_status ||
+        row.hr_status === "Waiting" ||
+        row.hr_status === "Pending"
+    );
+
+    if(waitingRequests.length === 0){
+        alert("There are no waiting overtime requests to approve.");
+        return;
+    }
+
+    const confirmed = confirm(
+        `Are you sure you want to approve all ${waitingRequests.length} waiting overtime request(s)?`
+    );
+
+    if(!confirmed){
+        return;
+    }
+
+    const button = document.getElementById("approveAllButton");
+    button.disabled = true;
+    button.textContent = "Approving...";
+
+    const ids = waitingRequests.map(row => row.id);
+
+    const { error } = await db
+        .from("employee_overtime")
+        .update({
+            hr_status: "Approved",
+            hr_approved_by: currentUser.full_name,
+            hr_approved_date: new Date().toISOString(),
+            approved_hours: null
+        })
+        .in("id", ids);
+
+    button.disabled = false;
+    button.textContent = "✓ Approve All Waiting Requests";
+
+    if(error){
+        alert("Unable to approve all requests: " + error.message);
+        return;
+    }
+
+    alert(`${waitingRequests.length} overtime request(s) approved by HR.`);
+    await loadHistory();
+    applyFilters();
+}
+
+
+/******************************************
 HR REJECT
 ******************************************/
 
@@ -1246,8 +1319,16 @@ FILTER EVENTS
 ******************************************/
 
 document
+.getElementById("searchButton")
+.addEventListener("click", applyFilters);
+
+document
 .getElementById("searchEmployee")
-.addEventListener("keyup", applyFilters);
+.addEventListener("keydown", event => {
+    if(event.key === "Enter"){
+        applyFilters();
+    }
+});
 
 
 document
